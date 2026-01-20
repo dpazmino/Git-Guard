@@ -1,37 +1,93 @@
-import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import type { Repository, InsertRepository, AnalysisResult, DocumentPerspective } from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getRepository(id: string): Promise<Repository | undefined>;
+  getAllRepositories(): Promise<Repository[]>;
+  createRepository(data: InsertRepository): Promise<Repository>;
+  updateRepository(id: string, data: Partial<Repository>): Promise<Repository | undefined>;
+  deleteRepository(id: string): Promise<void>;
+  getAnalysis(repositoryId: string): Promise<AnalysisResult | undefined>;
+  saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[]): Promise<AnalysisResult>;
+}
+
+function parseRepoUrl(url: string): { owner: string; name: string; platform: "github" | "gitlab" } {
+  const urlObj = new URL(url);
+  const pathParts = urlObj.pathname.split("/").filter(Boolean);
+  const platform = urlObj.hostname.includes("gitlab") ? "gitlab" : "github";
+  
+  return {
+    owner: pathParts[0] || "unknown",
+    name: pathParts[1]?.replace(".git", "") || "unknown",
+    platform,
+  };
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private repositories: Map<string, Repository>;
+  private analyses: Map<string, AnalysisResult>;
 
   constructor() {
-    this.users = new Map();
+    this.repositories = new Map();
+    this.analyses = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getRepository(id: string): Promise<Repository | undefined> {
+    return this.repositories.get(id);
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  async getAllRepositories(): Promise<Repository[]> {
+    return Array.from(this.repositories.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createRepository(data: InsertRepository): Promise<Repository> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const parsed = parseRepoUrl(data.url);
+    
+    const repository: Repository = {
+      id,
+      url: data.url,
+      name: parsed.name,
+      owner: parsed.owner,
+      platform: parsed.platform,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    
+    this.repositories.set(id, repository);
+    return repository;
+  }
+
+  async updateRepository(id: string, data: Partial<Repository>): Promise<Repository | undefined> {
+    const existing = this.repositories.get(id);
+    if (!existing) return undefined;
+    
+    const updated = { ...existing, ...data };
+    this.repositories.set(id, updated);
+    return updated;
+  }
+
+  async deleteRepository(id: string): Promise<void> {
+    this.repositories.delete(id);
+    this.analyses.delete(id);
+  }
+
+  async getAnalysis(repositoryId: string): Promise<AnalysisResult | undefined> {
+    return this.analyses.get(repositoryId);
+  }
+
+  async saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[]): Promise<AnalysisResult> {
+    const analysis: AnalysisResult = {
+      id: randomUUID(),
+      repositoryId,
+      createdAt: new Date().toISOString(),
+      perspectives,
+    };
+    
+    this.analyses.set(repositoryId, analysis);
+    return analysis;
   }
 }
 
