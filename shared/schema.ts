@@ -70,6 +70,35 @@ export const groupSchema = z.object({
   createdAt: z.string(),
   aggregateAnalysis: z.object({
     summary: z.string(),
+    executiveMetrics: z.object({
+      totalTechDebt: z.object({
+        score: z.number(),
+        trend: z.enum(["improving", "stable", "worsening"]),
+        description: z.string(),
+      }),
+      securityVulnerabilities: z.object({
+        critical: z.number(),
+        high: z.number(),
+        medium: z.number(),
+        low: z.number(),
+        summary: z.string(),
+      }),
+      outdatedDependencies: z.object({
+        count: z.number(),
+        criticalUpdates: z.number(),
+        description: z.string(),
+      }),
+      codeQuality: z.object({
+        score: z.number(),
+        grade: z.enum(["A", "B", "C", "D", "F"]),
+        description: z.string(),
+      }),
+      riskAssessment: z.object({
+        level: z.enum(["low", "medium", "high", "critical"]),
+        factors: z.array(z.string()),
+        recommendation: z.string(),
+      }),
+    }).optional(),
     keyInsights: z.array(z.object({
       title: z.string(),
       description: z.string(),

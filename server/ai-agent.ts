@@ -289,10 +289,40 @@ export async function analyzeGroup(groupId: string): Promise<void> {
 - Cross-cutting concerns and risks
 - Portfolio-level insights that aren't visible in individual analyses
 - Prioritized actions that would benefit the entire portfolio
+- Executive-level metrics on technical debt, security, and code quality
 
 Respond with JSON in this exact format:
 {
-  "summary": "2-4 sentence high-level overview of the entire portfolio",
+  "summary": "2-4 sentence high-level overview of the entire portfolio for executives",
+  "executiveMetrics": {
+    "totalTechDebt": {
+      "score": 35,
+      "trend": "improving|stable|worsening",
+      "description": "Brief explanation of tech debt status across portfolio"
+    },
+    "securityVulnerabilities": {
+      "critical": 0,
+      "high": 2,
+      "medium": 5,
+      "low": 12,
+      "summary": "Brief security posture summary"
+    },
+    "outdatedDependencies": {
+      "count": 15,
+      "criticalUpdates": 3,
+      "description": "Summary of dependency freshness and upgrade urgency"
+    },
+    "codeQuality": {
+      "score": 78,
+      "grade": "A|B|C|D|F",
+      "description": "Overall code quality assessment"
+    },
+    "riskAssessment": {
+      "level": "low|medium|high|critical",
+      "factors": ["List of key risk factors"],
+      "recommendation": "High-level recommendation for risk mitigation"
+    }
+  },
   "keyInsights": [
     {"title": "Insight title", "description": "Detailed insight", "category": "executive|product|technical|operational", "severity": "info|warning|critical"}
   ],
@@ -307,15 +337,15 @@ Respond with JSON in this exact format:
         },
         {
           role: "user",
-          content: `Analyze these ${repoData.length} repositories as a unified portfolio:
+          content: `Analyze these ${repoData.length} repositories as a unified portfolio for executive stakeholders:
 
 ${JSON.stringify(analysisContext, null, 2)}
 
-Provide a comprehensive aggregate analysis that identifies cross-cutting themes, common risks, shared opportunities, and portfolio-level recommendations.`
+Provide a comprehensive aggregate analysis that identifies cross-cutting themes, common risks, shared opportunities, and portfolio-level recommendations. Focus especially on technical debt trends, security vulnerabilities, outdated code/dependencies, and overall risk factors that executives need to understand.`
         }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 3000,
+      max_tokens: 4000,
     });
 
     const content = response.choices[0]?.message?.content;
@@ -328,6 +358,41 @@ Provide a comprehensive aggregate analysis that identifies cross-cutting themes,
 
     const aggregateAnalysis: AggregateAnalysis = {
       summary: parsed.summary || "Portfolio analysis complete",
+      executiveMetrics: parsed.executiveMetrics ? {
+        totalTechDebt: {
+          score: typeof parsed.executiveMetrics.totalTechDebt?.score === "number" 
+            ? parsed.executiveMetrics.totalTechDebt.score : 30,
+          trend: ["improving", "stable", "worsening"].includes(parsed.executiveMetrics.totalTechDebt?.trend)
+            ? parsed.executiveMetrics.totalTechDebt.trend : "stable",
+          description: parsed.executiveMetrics.totalTechDebt?.description || "Technical debt assessment",
+        },
+        securityVulnerabilities: {
+          critical: parsed.executiveMetrics.securityVulnerabilities?.critical || 0,
+          high: parsed.executiveMetrics.securityVulnerabilities?.high || 0,
+          medium: parsed.executiveMetrics.securityVulnerabilities?.medium || 0,
+          low: parsed.executiveMetrics.securityVulnerabilities?.low || 0,
+          summary: parsed.executiveMetrics.securityVulnerabilities?.summary || "Security assessment",
+        },
+        outdatedDependencies: {
+          count: parsed.executiveMetrics.outdatedDependencies?.count || 0,
+          criticalUpdates: parsed.executiveMetrics.outdatedDependencies?.criticalUpdates || 0,
+          description: parsed.executiveMetrics.outdatedDependencies?.description || "Dependency status",
+        },
+        codeQuality: {
+          score: typeof parsed.executiveMetrics.codeQuality?.score === "number"
+            ? parsed.executiveMetrics.codeQuality.score : 75,
+          grade: ["A", "B", "C", "D", "F"].includes(parsed.executiveMetrics.codeQuality?.grade)
+            ? parsed.executiveMetrics.codeQuality.grade : "B",
+          description: parsed.executiveMetrics.codeQuality?.description || "Code quality assessment",
+        },
+        riskAssessment: {
+          level: ["low", "medium", "high", "critical"].includes(parsed.executiveMetrics.riskAssessment?.level)
+            ? parsed.executiveMetrics.riskAssessment.level : "medium",
+          factors: Array.isArray(parsed.executiveMetrics.riskAssessment?.factors)
+            ? parsed.executiveMetrics.riskAssessment.factors : [],
+          recommendation: parsed.executiveMetrics.riskAssessment?.recommendation || "Continue monitoring",
+        },
+      } : undefined,
       keyInsights: (parsed.keyInsights || []).map((insight: any) => ({
         title: insight.title || "Insight",
         description: insight.description || "",

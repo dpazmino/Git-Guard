@@ -17,12 +17,18 @@ import {
   ArrowRight,
   ArrowDown,
   TrendingUp,
+  TrendingDown,
+  Minus,
   Target,
   GitBranch,
   Briefcase,
   Package,
   Code2,
   Cog,
+  Shield,
+  AlertOctagon,
+  Clock,
+  Activity,
 } from "lucide-react";
 import type { Group, Repository } from "@shared/schema";
 
@@ -213,6 +219,164 @@ export function GroupAnalysis() {
                 </Card>
               )}
             </div>
+
+            {analysis.executiveMetrics && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <Briefcase className="h-5 w-5 text-primary" />
+                    Executive Dashboard
+                  </CardTitle>
+                  <CardDescription>
+                    Key metrics for executive decision-making
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <Card className="bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <Activity className="h-4 w-4 text-orange-500" />
+                          Technical Debt
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-2xl font-bold">{analysis.executiveMetrics.totalTechDebt.score}%</span>
+                          <Badge 
+                            variant="outline" 
+                            className={
+                              analysis.executiveMetrics.totalTechDebt.trend === "improving" 
+                                ? "text-green-500 border-green-500/50" 
+                                : analysis.executiveMetrics.totalTechDebt.trend === "worsening"
+                                ? "text-red-500 border-red-500/50"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            {analysis.executiveMetrics.totalTechDebt.trend === "improving" && <TrendingDown className="h-3 w-3 mr-1" />}
+                            {analysis.executiveMetrics.totalTechDebt.trend === "worsening" && <TrendingUp className="h-3 w-3 mr-1" />}
+                            {analysis.executiveMetrics.totalTechDebt.trend === "stable" && <Minus className="h-3 w-3 mr-1" />}
+                            {analysis.executiveMetrics.totalTechDebt.trend}
+                          </Badge>
+                        </div>
+                        <Progress value={100 - analysis.executiveMetrics.totalTechDebt.score} className="h-1.5" />
+                        <p className="text-xs text-muted-foreground">{analysis.executiveMetrics.totalTechDebt.description}</p>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <Shield className="h-4 w-4 text-red-500" />
+                          Security Vulnerabilities
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="grid grid-cols-4 gap-2 text-center">
+                          <div>
+                            <div className="text-lg font-bold text-red-500">{analysis.executiveMetrics.securityVulnerabilities.critical}</div>
+                            <div className="text-xs text-muted-foreground">Critical</div>
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-orange-500">{analysis.executiveMetrics.securityVulnerabilities.high}</div>
+                            <div className="text-xs text-muted-foreground">High</div>
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-yellow-500">{analysis.executiveMetrics.securityVulnerabilities.medium}</div>
+                            <div className="text-xs text-muted-foreground">Medium</div>
+                          </div>
+                          <div>
+                            <div className="text-lg font-bold text-muted-foreground">{analysis.executiveMetrics.securityVulnerabilities.low}</div>
+                            <div className="text-xs text-muted-foreground">Low</div>
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{analysis.executiveMetrics.securityVulnerabilities.summary}</p>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-yellow-500" />
+                          Outdated Dependencies
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-2xl font-bold">{analysis.executiveMetrics.outdatedDependencies.count}</span>
+                          {analysis.executiveMetrics.outdatedDependencies.criticalUpdates > 0 && (
+                            <Badge variant="destructive" className="text-xs">
+                              {analysis.executiveMetrics.outdatedDependencies.criticalUpdates} critical
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{analysis.executiveMetrics.outdatedDependencies.description}</p>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="bg-muted/30">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <Code2 className="h-4 w-4 text-blue-500" />
+                          Code Quality
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-2xl font-bold">{analysis.executiveMetrics.codeQuality.score}%</span>
+                          <Badge 
+                            variant="outline" 
+                            className={
+                              analysis.executiveMetrics.codeQuality.grade === "A" ? "text-green-500 border-green-500/50" :
+                              analysis.executiveMetrics.codeQuality.grade === "B" ? "text-blue-500 border-blue-500/50" :
+                              analysis.executiveMetrics.codeQuality.grade === "C" ? "text-yellow-500 border-yellow-500/50" :
+                              "text-red-500 border-red-500/50"
+                            }
+                          >
+                            Grade {analysis.executiveMetrics.codeQuality.grade}
+                          </Badge>
+                        </div>
+                        <Progress value={analysis.executiveMetrics.codeQuality.score} className="h-1.5" />
+                        <p className="text-xs text-muted-foreground">{analysis.executiveMetrics.codeQuality.description}</p>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="bg-muted/30 md:col-span-2">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <AlertOctagon className="h-4 w-4 text-purple-500" />
+                          Risk Assessment
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="flex items-center gap-3">
+                          <Badge 
+                            className={
+                              analysis.executiveMetrics.riskAssessment.level === "low" ? "bg-green-500/20 text-green-500 border-green-500/50" :
+                              analysis.executiveMetrics.riskAssessment.level === "medium" ? "bg-yellow-500/20 text-yellow-500 border-yellow-500/50" :
+                              analysis.executiveMetrics.riskAssessment.level === "high" ? "bg-orange-500/20 text-orange-500 border-orange-500/50" :
+                              "bg-red-500/20 text-red-500 border-red-500/50"
+                            }
+                          >
+                            {analysis.executiveMetrics.riskAssessment.level.toUpperCase()} RISK
+                          </Badge>
+                        </div>
+                        {analysis.executiveMetrics.riskAssessment.factors.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {analysis.executiveMetrics.riskAssessment.factors.map((factor, i) => (
+                              <Badge key={i} variant="outline" className="text-xs">
+                                {factor}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        <p className="text-xs text-muted-foreground">{analysis.executiveMetrics.riskAssessment.recommendation}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader className="pb-3">
