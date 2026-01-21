@@ -18,6 +18,7 @@ import {
   Settings,
   Plus,
   Sparkles,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Repository } from "@shared/schema";
@@ -37,6 +38,11 @@ const navItems = [
     title: "All Analyses",
     url: "/analyses",
     icon: FileText,
+  },
+  {
+    title: "Groups",
+    url: "/groups",
+    icon: Layers,
   },
 ];
 

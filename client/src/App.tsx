@@ -11,6 +11,8 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { Dashboard } from "@/pages/dashboard";
 import { Analysis } from "@/pages/analysis";
 import { Analyses } from "@/pages/analyses";
+import { Groups } from "@/pages/groups";
+import { GroupAnalysis } from "@/pages/group-analysis";
 import NotFound from "@/pages/not-found";
 import type { Repository } from "@shared/schema";
 
@@ -56,6 +58,12 @@ function AppContent() {
               </Route>
               <Route path="/analyses">
                 <Analyses />
+              </Route>
+              <Route path="/groups">
+                <Groups />
+              </Route>
+              <Route path="/group/:id">
+                <GroupAnalysis />
               </Route>
               <Route component={NotFound} />
             </Switch>
