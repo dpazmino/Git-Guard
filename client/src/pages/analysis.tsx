@@ -4,6 +4,7 @@ import { useParams, Link } from "wouter";
 import { PerspectiveViewer } from "@/components/perspective-viewer";
 import { MetricsOverview } from "@/components/metrics-overview";
 import { AnalysisProgress } from "@/components/analysis-progress";
+import { BRDViewer } from "@/components/brd-viewer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  FileText,
 } from "lucide-react";
 import { SiGithub, SiGitlab } from "react-icons/si";
 import type { Repository, AnalysisResult } from "@shared/schema";
@@ -233,6 +235,10 @@ export function Analysis() {
             <TabsTrigger value="documents" data-testid="tab-documents">
               Documents
             </TabsTrigger>
+            <TabsTrigger value="brd" data-testid="tab-brd" className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              BRD
+            </TabsTrigger>
             <TabsTrigger value="metrics" data-testid="tab-metrics">
               Metrics
             </TabsTrigger>
@@ -251,6 +257,25 @@ export function Analysis() {
                 <CardContent className="flex items-center justify-center h-40">
                   <p className="text-muted-foreground">
                     Analysis data not available
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="brd" className="mt-0">
+            {analysisLoading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-64 w-full" />
+              </div>
+            ) : analysis?.brd ? (
+              <BRDViewer brd={analysis.brd} />
+            ) : (
+              <Card>
+                <CardContent className="flex items-center justify-center h-40">
+                  <p className="text-muted-foreground">
+                    Business Requirements Document not available
                   </p>
                 </CardContent>
               </Card>

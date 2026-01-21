@@ -45,12 +45,56 @@ export const documentPerspectiveSchema = z.object({
   content: z.string(),
 });
 
+export const brdSchema = z.object({
+  title: z.string(),
+  executiveSummary: z.string(),
+  projectScope: z.object({
+    inScope: z.array(z.string()),
+    outOfScope: z.array(z.string()),
+  }),
+  businessObjectives: z.array(z.object({
+    objective: z.string(),
+    successCriteria: z.string(),
+    priority: z.enum(["critical", "high", "medium", "low"]),
+  })),
+  functionalRequirements: z.array(z.object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    priority: z.enum(["must-have", "should-have", "could-have", "wont-have"]),
+  })),
+  nonFunctionalRequirements: z.array(z.object({
+    category: z.string(),
+    requirement: z.string(),
+    targetMetric: z.string().optional(),
+  })),
+  assumptions: z.array(z.string()),
+  constraints: z.array(z.string()),
+  dependencies: z.array(z.string()),
+  risks: z.array(z.object({
+    risk: z.string(),
+    impact: z.enum(["high", "medium", "low"]),
+    mitigation: z.string(),
+  })),
+  timeline: z.object({
+    estimatedEffort: z.string(),
+    phases: z.array(z.object({
+      phase: z.string(),
+      duration: z.string(),
+      deliverables: z.array(z.string()),
+    })),
+  }).optional(),
+});
+
 export const analysisResultSchema = z.object({
   id: z.string(),
   repositoryId: z.string(),
   createdAt: z.string(),
   perspectives: z.array(documentPerspectiveSchema),
+  brd: brdSchema.optional(),
 });
+
+export type BRD = z.infer<typeof brdSchema>;
 
 export const insertRepositorySchema = z.object({
   url: z.string().url(),

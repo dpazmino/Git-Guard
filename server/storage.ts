@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import type { Repository, InsertRepository, AnalysisResult, DocumentPerspective, Group, InsertGroup, AggregateAnalysis } from "@shared/schema";
+import type { Repository, InsertRepository, AnalysisResult, DocumentPerspective, Group, InsertGroup, AggregateAnalysis, BRD } from "@shared/schema";
 
 export interface IStorage {
   getRepository(id: string): Promise<Repository | undefined>;
@@ -8,7 +8,8 @@ export interface IStorage {
   updateRepository(id: string, data: Partial<Repository>): Promise<Repository | undefined>;
   deleteRepository(id: string): Promise<void>;
   getAnalysis(repositoryId: string): Promise<AnalysisResult | undefined>;
-  saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[]): Promise<AnalysisResult>;
+  saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[], brd?: BRD): Promise<AnalysisResult>;
+  updateAnalysisBRD(repositoryId: string, brd: BRD): Promise<AnalysisResult | undefined>;
   getGroup(id: string): Promise<Group | undefined>;
   getAllGroups(): Promise<Group[]>;
   createGroup(data: InsertGroup): Promise<Group>;
@@ -86,16 +87,26 @@ export class MemStorage implements IStorage {
     return this.analyses.get(repositoryId);
   }
 
-  async saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[]): Promise<AnalysisResult> {
+  async saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[], brd?: BRD): Promise<AnalysisResult> {
     const analysis: AnalysisResult = {
       id: randomUUID(),
       repositoryId,
       createdAt: new Date().toISOString(),
       perspectives,
+      brd,
     };
     
     this.analyses.set(repositoryId, analysis);
     return analysis;
+  }
+
+  async updateAnalysisBRD(repositoryId: string, brd: BRD): Promise<AnalysisResult | undefined> {
+    const existing = this.analyses.get(repositoryId);
+    if (!existing) return undefined;
+    
+    const updated = { ...existing, brd };
+    this.analyses.set(repositoryId, updated);
+    return updated;
   }
 
   async getGroup(id: string): Promise<Group | undefined> {

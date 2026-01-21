@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { storage } from "./storage";
-import type { DocumentPerspective, PerspectiveType, AggregateAnalysis, Repository, AnalysisResult } from "@shared/schema";
+import type { DocumentPerspective, PerspectiveType, AggregateAnalysis, Repository, AnalysisResult, BRD } from "@shared/schema";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -184,6 +184,140 @@ async function generatePerspective(
   }
 }
 
+async function generateBRD(repoInfo: RepoInfo, perspectives: DocumentPerspective[]): Promise<BRD> {
+  console.log(`[AI Agent] Generating BRD for ${repoInfo.owner}/${repoInfo.name}`);
+  
+  // Build context from perspectives
+  const perspectiveContext = perspectives.map(p => ({
+    type: p.type,
+    summary: p.summary,
+    keyFindings: p.keyFindings.slice(0, 3),
+    recommendations: p.recommendations.slice(0, 3),
+  }));
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `You are a senior business analyst creating a formal Business Requirements Document (BRD). Generate a comprehensive BRD that synthesizes technical analysis into business requirements.
+
+Respond with JSON in this exact format:
+{
+  "title": "Business Requirements Document - [Project Name]",
+  "executiveSummary": "2-4 paragraph executive summary of the project and its business value",
+  "projectScope": {
+    "inScope": ["List of items in scope"],
+    "outOfScope": ["List of items explicitly out of scope"]
+  },
+  "businessObjectives": [
+    {"objective": "Clear objective statement", "successCriteria": "How success will be measured", "priority": "critical|high|medium|low"}
+  ],
+  "functionalRequirements": [
+    {"id": "FR-001", "title": "Requirement title", "description": "Detailed description", "priority": "must-have|should-have|could-have|wont-have"}
+  ],
+  "nonFunctionalRequirements": [
+    {"category": "Performance|Security|Scalability|Usability|etc", "requirement": "Requirement description", "targetMetric": "Specific metric if applicable"}
+  ],
+  "assumptions": ["List of assumptions"],
+  "constraints": ["List of constraints"],
+  "dependencies": ["List of dependencies"],
+  "risks": [
+    {"risk": "Risk description", "impact": "high|medium|low", "mitigation": "Mitigation strategy"}
+  ],
+  "timeline": {
+    "estimatedEffort": "Overall estimate (e.g., 3-6 months)",
+    "phases": [
+      {"phase": "Phase name", "duration": "Duration", "deliverables": ["List of deliverables"]}
+    ]
+  }
+}`
+        },
+        {
+          role: "user",
+          content: `Create a Business Requirements Document for this repository:
+
+Repository: ${repoInfo.owner}/${repoInfo.name}
+Platform: ${repoInfo.platform}
+URL: ${repoInfo.url}
+
+Analysis insights:
+${JSON.stringify(perspectiveContext, null, 2)}
+
+Generate a comprehensive BRD that translates these technical insights into formal business requirements.`
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 4000,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const parsed = JSON.parse(content);
+    console.log(`[AI Agent] Successfully generated BRD for ${repoInfo.owner}/${repoInfo.name}`);
+
+    return {
+      title: parsed.title || `Business Requirements Document - ${repoInfo.name}`,
+      executiveSummary: parsed.executiveSummary || "Executive summary not available",
+      projectScope: {
+        inScope: parsed.projectScope?.inScope || [],
+        outOfScope: parsed.projectScope?.outOfScope || [],
+      },
+      businessObjectives: (parsed.businessObjectives || []).map((obj: any) => ({
+        objective: obj.objective || "Objective",
+        successCriteria: obj.successCriteria || "To be defined",
+        priority: ["critical", "high", "medium", "low"].includes(obj.priority) ? obj.priority : "medium",
+      })),
+      functionalRequirements: (parsed.functionalRequirements || []).map((req: any, idx: number) => ({
+        id: req.id || `FR-${String(idx + 1).padStart(3, "0")}`,
+        title: req.title || "Requirement",
+        description: req.description || "",
+        priority: ["must-have", "should-have", "could-have", "wont-have"].includes(req.priority) ? req.priority : "should-have",
+      })),
+      nonFunctionalRequirements: (parsed.nonFunctionalRequirements || []).map((req: any) => ({
+        category: req.category || "General",
+        requirement: req.requirement || "",
+        targetMetric: req.targetMetric,
+      })),
+      assumptions: parsed.assumptions || [],
+      constraints: parsed.constraints || [],
+      dependencies: parsed.dependencies || [],
+      risks: (parsed.risks || []).map((risk: any) => ({
+        risk: risk.risk || "Risk",
+        impact: ["high", "medium", "low"].includes(risk.impact) ? risk.impact : "medium",
+        mitigation: risk.mitigation || "To be defined",
+      })),
+      timeline: parsed.timeline ? {
+        estimatedEffort: parsed.timeline.estimatedEffort || "To be determined",
+        phases: (parsed.timeline.phases || []).map((phase: any) => ({
+          phase: phase.phase || "Phase",
+          duration: phase.duration || "TBD",
+          deliverables: phase.deliverables || [],
+        })),
+      } : undefined,
+    };
+  } catch (error) {
+    console.error("[AI Agent] BRD generation failed:", error);
+    // Return a minimal BRD on error
+    return {
+      title: `Business Requirements Document - ${repoInfo.name}`,
+      executiveSummary: "BRD generation encountered an error. Please retry.",
+      projectScope: { inScope: [], outOfScope: [] },
+      businessObjectives: [],
+      functionalRequirements: [],
+      nonFunctionalRequirements: [],
+      assumptions: [],
+      constraints: [],
+      dependencies: [],
+      risks: [],
+    };
+  }
+}
+
 export async function analyzeRepository(repositoryId: string): Promise<void> {
   const repository = await storage.getRepository(repositoryId);
   if (!repository) {
@@ -208,8 +342,11 @@ export async function analyzeRepository(repositoryId: string): Promise<void> {
       perspectiveTypes.map((type) => generatePerspective(type, repoInfo))
     );
 
-    // Save analysis results
-    await storage.saveAnalysis(repositoryId, perspectives);
+    // Generate BRD based on perspectives
+    const brd = await generateBRD(repoInfo, perspectives);
+
+    // Save analysis results with BRD
+    await storage.saveAnalysis(repositoryId, perspectives, brd);
 
     // Generate some mock metrics
     const metrics = {
