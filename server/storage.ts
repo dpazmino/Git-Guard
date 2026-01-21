@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import type { Repository, InsertRepository, AnalysisResult, DocumentPerspective } from "@shared/schema";
+import type { Repository, InsertRepository, AnalysisResult, DocumentPerspective, Group, InsertGroup, AggregateAnalysis } from "@shared/schema";
 
 export interface IStorage {
   getRepository(id: string): Promise<Repository | undefined>;
@@ -9,6 +9,12 @@ export interface IStorage {
   deleteRepository(id: string): Promise<void>;
   getAnalysis(repositoryId: string): Promise<AnalysisResult | undefined>;
   saveAnalysis(repositoryId: string, perspectives: DocumentPerspective[]): Promise<AnalysisResult>;
+  getGroup(id: string): Promise<Group | undefined>;
+  getAllGroups(): Promise<Group[]>;
+  createGroup(data: InsertGroup): Promise<Group>;
+  updateGroup(id: string, data: Partial<Group>): Promise<Group | undefined>;
+  deleteGroup(id: string): Promise<void>;
+  saveGroupAnalysis(groupId: string, analysis: AggregateAnalysis): Promise<Group | undefined>;
 }
 
 function parseRepoUrl(url: string): { owner: string; name: string; platform: "github" | "gitlab" } {
@@ -26,10 +32,12 @@ function parseRepoUrl(url: string): { owner: string; name: string; platform: "gi
 export class MemStorage implements IStorage {
   private repositories: Map<string, Repository>;
   private analyses: Map<string, AnalysisResult>;
+  private groups: Map<string, Group>;
 
   constructor() {
     this.repositories = new Map();
     this.analyses = new Map();
+    this.groups = new Map();
   }
 
   async getRepository(id: string): Promise<Repository | undefined> {
@@ -88,6 +96,57 @@ export class MemStorage implements IStorage {
     
     this.analyses.set(repositoryId, analysis);
     return analysis;
+  }
+
+  async getGroup(id: string): Promise<Group | undefined> {
+    return this.groups.get(id);
+  }
+
+  async getAllGroups(): Promise<Group[]> {
+    return Array.from(this.groups.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  async createGroup(data: InsertGroup): Promise<Group> {
+    const id = randomUUID();
+    const group: Group = {
+      id,
+      name: data.name,
+      description: data.description,
+      repositoryIds: data.repositoryIds,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    
+    this.groups.set(id, group);
+    return group;
+  }
+
+  async updateGroup(id: string, data: Partial<Group>): Promise<Group | undefined> {
+    const existing = this.groups.get(id);
+    if (!existing) return undefined;
+    
+    const updated = { ...existing, ...data };
+    this.groups.set(id, updated);
+    return updated;
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    this.groups.delete(id);
+  }
+
+  async saveGroupAnalysis(groupId: string, analysis: AggregateAnalysis): Promise<Group | undefined> {
+    const existing = this.groups.get(groupId);
+    if (!existing) return undefined;
+    
+    const updated: Group = {
+      ...existing,
+      status: "completed",
+      aggregateAnalysis: analysis,
+    };
+    this.groups.set(groupId, updated);
+    return updated;
   }
 }
 

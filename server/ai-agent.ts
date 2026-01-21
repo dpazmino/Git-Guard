@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { storage } from "./storage";
-import type { DocumentPerspective, PerspectiveType } from "@shared/schema";
+import type { DocumentPerspective, PerspectiveType, AggregateAnalysis, Repository, AnalysisResult } from "@shared/schema";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -229,6 +229,138 @@ export async function analyzeRepository(repositoryId: string): Promise<void> {
   } catch (error) {
     console.error("Repository analysis failed:", error);
     await storage.updateRepository(repositoryId, { status: "failed" });
+    throw error;
+  }
+}
+
+export async function analyzeGroup(groupId: string): Promise<void> {
+  const group = await storage.getGroup(groupId);
+  if (!group) {
+    throw new Error("Group not found");
+  }
+
+  // Update status to analyzing
+  await storage.updateGroup(groupId, { status: "analyzing" });
+
+  try {
+    // Gather all repository analyses
+    const repoData: Array<{ repo: Repository; analysis: AnalysisResult }> = [];
+    
+    for (const repoId of group.repositoryIds) {
+      const repo = await storage.getRepository(repoId);
+      const analysis = await storage.getAnalysis(repoId);
+      
+      if (repo && analysis) {
+        repoData.push({ repo, analysis });
+      }
+    }
+
+    if (repoData.length === 0) {
+      throw new Error("No completed analyses found for group repositories");
+    }
+
+    // Build context from all repository analyses
+    const analysisContext = repoData.map(({ repo, analysis }) => {
+      const perspectives = analysis.perspectives.map(p => ({
+        type: p.type,
+        summary: p.summary,
+        keyFindings: p.keyFindings.slice(0, 3),
+        recommendations: p.recommendations.slice(0, 2),
+      }));
+      
+      return {
+        repository: `${repo.owner}/${repo.name}`,
+        platform: repo.platform,
+        metrics: repo.metrics,
+        perspectives,
+      };
+    });
+
+    console.log(`[AI Agent] Generating aggregate analysis for group: ${group.name}`);
+    console.log(`[AI Agent] Analyzing ${repoData.length} repositories`);
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `You are a senior analyst who synthesizes insights from multiple repository analyses into a unified executive summary. Your goal is to identify:
+- Common patterns across repositories
+- Cross-cutting concerns and risks
+- Portfolio-level insights that aren't visible in individual analyses
+- Prioritized actions that would benefit the entire portfolio
+
+Respond with JSON in this exact format:
+{
+  "summary": "2-4 sentence high-level overview of the entire portfolio",
+  "keyInsights": [
+    {"title": "Insight title", "description": "Detailed insight", "category": "executive|product|technical|operational", "severity": "info|warning|critical"}
+  ],
+  "crossRepoPatterns": [
+    {"title": "Pattern name", "description": "Description of pattern seen across repos", "affectedRepos": ["repo1", "repo2"]}
+  ],
+  "prioritizedActions": [
+    {"title": "Action", "description": "Details", "priority": "low|medium|high", "impact": "Expected portfolio-wide impact"}
+  ],
+  "overallHealth": {"score": 75, "label": "Good|Fair|Needs Attention|Critical"}
+}`
+        },
+        {
+          role: "user",
+          content: `Analyze these ${repoData.length} repositories as a unified portfolio:
+
+${JSON.stringify(analysisContext, null, 2)}
+
+Provide a comprehensive aggregate analysis that identifies cross-cutting themes, common risks, shared opportunities, and portfolio-level recommendations.`
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 3000,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const parsed = JSON.parse(content);
+    console.log(`[AI Agent] Successfully generated aggregate analysis for group: ${group.name}`);
+
+    const aggregateAnalysis: AggregateAnalysis = {
+      summary: parsed.summary || "Portfolio analysis complete",
+      keyInsights: (parsed.keyInsights || []).map((insight: any) => ({
+        title: insight.title || "Insight",
+        description: insight.description || "",
+        category: ["executive", "product", "technical", "operational"].includes(insight.category) 
+          ? insight.category 
+          : "technical",
+        severity: ["info", "warning", "critical"].includes(insight.severity) 
+          ? insight.severity 
+          : "info",
+      })),
+      crossRepoPatterns: (parsed.crossRepoPatterns || []).map((pattern: any) => ({
+        title: pattern.title || "Pattern",
+        description: pattern.description || "",
+        affectedRepos: pattern.affectedRepos || [],
+      })),
+      prioritizedActions: (parsed.prioritizedActions || []).map((action: any) => ({
+        title: action.title || "Action",
+        description: action.description || "",
+        priority: ["low", "medium", "high"].includes(action.priority) 
+          ? action.priority 
+          : "medium",
+        impact: action.impact,
+      })),
+      overallHealth: parsed.overallHealth ? {
+        score: typeof parsed.overallHealth.score === "number" ? parsed.overallHealth.score : 70,
+        label: parsed.overallHealth.label || "Fair",
+      } : undefined,
+    };
+
+    await storage.saveGroupAnalysis(groupId, aggregateAnalysis);
+  } catch (error) {
+    console.error("Group analysis failed:", error);
+    await storage.updateGroup(groupId, { status: "failed" });
     throw error;
   }
 }

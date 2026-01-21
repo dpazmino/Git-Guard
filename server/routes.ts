@@ -1,8 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertRepositorySchema } from "@shared/schema";
-import { analyzeRepository } from "./ai-agent";
+import { insertRepositorySchema, insertGroupSchema } from "@shared/schema";
+import { analyzeRepository, analyzeGroup } from "./ai-agent";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -115,6 +115,77 @@ export async function registerRoutes(
     req.on("close", () => {
       clearInterval(interval);
     });
+  });
+
+  // ===== GROUP ROUTES =====
+
+  // Get all groups
+  app.get("/api/groups", async (req, res) => {
+    try {
+      const groups = await storage.getAllGroups();
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching groups:", error);
+      res.status(500).json({ error: "Failed to fetch groups" });
+    }
+  });
+
+  // Get single group
+  app.get("/api/groups/:id", async (req, res) => {
+    try {
+      const group = await storage.getGroup(req.params.id);
+      if (!group) {
+        return res.status(404).json({ error: "Group not found" });
+      }
+      res.json(group);
+    } catch (error) {
+      console.error("Error fetching group:", error);
+      res.status(500).json({ error: "Failed to fetch group" });
+    }
+  });
+
+  // Create new group and start aggregate analysis
+  app.post("/api/groups", async (req, res) => {
+    try {
+      const validatedData = insertGroupSchema.parse(req.body);
+      
+      // Verify all repositories exist and are completed
+      for (const repoId of validatedData.repositoryIds) {
+        const repo = await storage.getRepository(repoId);
+        if (!repo) {
+          return res.status(400).json({ error: `Repository ${repoId} not found` });
+        }
+        if (repo.status !== "completed") {
+          return res.status(400).json({ error: `Repository ${repo.name} analysis is not complete yet` });
+        }
+      }
+      
+      const group = await storage.createGroup(validatedData);
+      
+      // Start aggregate analysis in background
+      analyzeGroup(group.id).catch((error) => {
+        console.error("Group analysis failed:", error);
+      });
+      
+      res.status(201).json(group);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors[0].message });
+      }
+      console.error("Error creating group:", error);
+      res.status(500).json({ error: "Failed to create group" });
+    }
+  });
+
+  // Delete group
+  app.delete("/api/groups/:id", async (req, res) => {
+    try {
+      await storage.deleteGroup(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting group:", error);
+      res.status(500).json({ error: "Failed to delete group" });
+    }
   });
 
   return httpServer;

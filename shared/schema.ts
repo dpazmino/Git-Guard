@@ -61,6 +61,49 @@ export type InsertRepository = z.infer<typeof insertRepositorySchema>;
 export type DocumentPerspective = z.infer<typeof documentPerspectiveSchema>;
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
 
+export const groupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  repositoryIds: z.array(z.string()),
+  status: z.enum(analysisStatusTypes),
+  createdAt: z.string(),
+  aggregateAnalysis: z.object({
+    summary: z.string(),
+    keyInsights: z.array(z.object({
+      title: z.string(),
+      description: z.string(),
+      category: z.enum(["executive", "product", "technical", "operational"]),
+      severity: z.enum(["info", "warning", "critical"]).optional(),
+    })),
+    crossRepoPatterns: z.array(z.object({
+      title: z.string(),
+      description: z.string(),
+      affectedRepos: z.array(z.string()),
+    })),
+    prioritizedActions: z.array(z.object({
+      title: z.string(),
+      description: z.string(),
+      priority: z.enum(["low", "medium", "high"]),
+      impact: z.string().optional(),
+    })),
+    overallHealth: z.object({
+      score: z.number(),
+      label: z.string(),
+    }).optional(),
+  }).optional(),
+});
+
+export const insertGroupSchema = z.object({
+  name: z.string().min(1, "Group name is required"),
+  description: z.string().optional(),
+  repositoryIds: z.array(z.string()).min(1, "Select at least one repository"),
+});
+
+export type Group = z.infer<typeof groupSchema>;
+export type InsertGroup = z.infer<typeof insertGroupSchema>;
+export type AggregateAnalysis = NonNullable<Group["aggregateAnalysis"]>;
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
