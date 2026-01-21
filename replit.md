@@ -5,8 +5,12 @@
 RepoInsights is an AI-powered web application that analyzes GitHub and GitLab repositories to generate business requirement documents from multiple stakeholder perspectives. The application transforms technical codebases into actionable insights for executives, product managers, technical architects, and operations teams.
 
 ## Recent Changes (January 2026)
+- **Groups Feature**: Added portfolio-level aggregate analysis across multiple repositories
+  - Create groups to analyze patterns across related repos (microservices, product lines, etc.)
+  - AI generates cross-repo insights, patterns, portfolio health scores, and prioritized actions
+  - Groups page with creation dialog, status polling, and comprehensive analysis viewer
 - Fixed AI integration to use gpt-4o-mini model via Replit AI Integrations
-- Added polling mechanism (3s for dashboard, 2s for analysis page) to update UI when analysis completes
+- Added polling mechanism (3s for dashboard/groups, 2s for analysis page) to update UI when analysis completes
 - Fixed severity/priority config crashes with proper null checking for unexpected AI response values
 - Professional dark theme with blue primary color (HSL 217 91% 60%)
 
