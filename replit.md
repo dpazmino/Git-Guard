@@ -9,6 +9,12 @@ RepoInsights is an AI-powered web application that analyzes GitHub and GitLab re
   - Create groups to analyze patterns across related repos (microservices, product lines, etc.)
   - AI generates cross-repo insights, patterns, portfolio health scores, and prioritized actions
   - Groups page with creation dialog, status polling, and comprehensive analysis viewer
+  - **Executive Dashboard** with key metrics for decision-making:
+    - Technical Debt: Score percentage and trend (improving/stable/worsening)
+    - Security Vulnerabilities: Critical/High/Medium/Low counts with summary
+    - Outdated Dependencies: Total count and critical updates needing attention
+    - Code Quality: Score percentage and letter grade (A-F)
+    - Risk Assessment: Overall risk level with contributing factors and recommendations
 - Fixed AI integration to use gpt-4o-mini model via Replit AI Integrations
 - Added polling mechanism (3s for dashboard/groups, 2s for analysis page) to update UI when analysis completes
 - Fixed severity/priority config crashes with proper null checking for unexpected AI response values
