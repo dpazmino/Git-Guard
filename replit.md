@@ -5,6 +5,16 @@
 RepoInsights is an AI-powered web application that analyzes GitHub and GitLab repositories to generate business requirement documents from multiple stakeholder perspectives. The application transforms technical codebases into actionable insights for executives, product managers, technical architects, and operations teams.
 
 ## Recent Changes (January 2026)
+- **Business Requirements Document (BRD)**: AI-generated formal BRD for each analyzed repository
+  - Executive Summary with business value proposition
+  - Project Scope: In-scope and out-of-scope items
+  - Business Objectives with success criteria and priority levels
+  - Functional Requirements with MoSCoW prioritization (Must/Should/Could/Won't Have)
+  - Non-Functional Requirements by category with target metrics
+  - Assumptions, Constraints, and Dependencies lists
+  - Risk Assessment with impact levels and mitigation strategies
+  - Timeline with phases, durations, and deliverables
+  - New BRD tab in analysis page with comprehensive viewer
 - **Groups Feature**: Added portfolio-level aggregate analysis across multiple repositories
   - Create groups to analyze patterns across related repos (microservices, product lines, etc.)
   - AI generates cross-repo insights, patterns, portfolio health scores, and prioritized actions
